@@ -1,22 +1,31 @@
-# v1 hooks × v2.4.4 支持状态矩阵
+# v1 hooks × v2.4.4 实测支持矩阵
 
-> 本表初版状态全部标注 **待核验**。稍后用隔离环境实测结果更新状态列与证据列。
-> 验证环境：opencode v2.4.4，@opencode/plugin 2.6.1。
+> 已完成运行时核验（隔离环境，opencode v2.4.4）。证据见 `docs/evidence.md` 与核验报告 `/data/data/com.termux/files/usr/tmp/opencode/pm-verify/report.md`（hooks 日志 `out/hooks.log`、`out/hooks3.log` 等）。
 
-## v1 hook 列表
+## 入口结论（实测）
 
-| v1 hook | 用途（简述） | v2.4.4 支持状态 | 迁移方式（初步） | 证据 |
+- 默认导出必须是**普通对象** `{ id, setup }` 或 `{ id, effect }`。
+- 默认导出函数（即使挂 `.id`）会被拒绝：`SchemaError(Expected object at ["default"])`。
+- setup 返回值仅被当作 **dispose/cleanup 函数**；v1 风格 hooks 对象被直接丢弃。实测 `export default {id, setup: async ctx => hooksObject}`：setup 被调用，但返回的 `event / chat.message / tool.execute.after / ...` 全部未触发（hooks.log grep 为 0）。
+
+## 逐项对照表
+
+| v1 hook | v2.4.4 状态 | v2 替代 | 实测结果 | 证据 |
 | --- | --- | --- | --- | --- |
-| `event` | 订阅全部事件流 | 待核验 | `ctx.event`（订阅 API 形式待核验） | — |
-| `chat.message` | 消息生命周期 | 待核验 | 待核验 | — |
-| `permission.ask` | 权限请求拦截 | 待核验 | `ctx.permission`（API 待核验） | — |
-| `tool.execute.after` | 工具执行后回调 | 待核验 | 待核验（可能与 `ctx.tool` transform 相关） | — |
-| `experimental.chat.system.transform` | 系统 prompt 变换 | 待核验 | `ctx.experimental` 下的对应项待核验 | — |
-| `experimental.session.compacting` | 会话压缩钩子 | 待核验 | 待核验 | — |
-| `experimental.idle` | 空闲回调 | 待核验 | 待核验 | — |
+| `event` | 原名不存在 | `ctx.event.subscribe({types:[...]}, cb)` | 替代品存在；本测试未观察到回调触发（subscribe 只收新事件，不回放历史）——**回调触发未实测** | report.md §1 |
+| `chat.message` | 原名不存在（二进制 0 处） | `ctx.session.hook("prompt")` | ✅ 实测触发，payload=`{sessionID, messageID, prompt:{text,files}, delivery}` | hooks.log |
+| `permission.ask` | 原名不存在 | `ctx.permission.hook("evaluate")` | ✅ 实测触发，payload=`{sessionID, agent, action, resources, source, effect}` | hooks.log |
+| `tool.execute.after` | 原名不存在；改名挂载 | `ctx.tool.hook("execute.after")`（另有 `execute.before`） | ✅ 实测触发，payload 含 `tool/info/codemode/sessionID/agent/messageID/input/status/result` | hooks.log |
+| `experimental.chat.system.transform` | 原名不存在 | `ctx.session.hook("context")` | ✅ 实测触发，payload keys: `sessionID, model, system, messages, options, agent, tools`（可改写 system） | hooks.log |
+| `experimental.session.compacting` | 原名不存在 | `ctx.session.hook("compaction")` | 注册成功无报错；本次会话无压缩，**未实测触发** | hooks.log |
+| `experimental.idle` | 原名存在（挂 session） | `ctx.session.hook("experimental.idle")` | ✅ 实测触发，payload=`{sessionID, background}` | hooks.log |
 
-## 更新流程
+## v2.4.4 可用 hook 面（静态枚举 + 部分实测）
 
-1. 在隔离环境（临时 HOME + XDG 目录 + 独立端口）逐个 hook 实测。
-2. 每项实测后：更新「v2.4.4 支持状态」（支持 / 不支持 / 行为不同），并在「证据」列写明：日期、最小复现要点、观察到的行为。
-3. 若发现 v2 新增/重命名 hook，新增行并注明来源。
+- `ctx.tool.hook("execute.before" | "execute.after")` — 实测均触发
+- `ctx.session.hook(...)` 可用名：`prompt` / `context` / `compaction` / `generate` / `fork` / `title` / `retry` / `http.request` / `http.response` / `model.request` / `experimental.idle` / `experimental.model.resolve` / `experimental.ws.*`
+- `ctx.permission.hook("evaluate")` — 实测触发
+- `ctx.shell.hook("create.before")`、`ctx.aisdk.hook(...)`（如 `"sdk"`、`"language"`）
+- `ctx.mcp.transform`、`ctx.model.transform` / `ctx.provider.transform` / `ctx.agent.transform` / `ctx.command.transform` / `ctx.tool.transform`、`ctx.integration.transform`
+- `ctx.experimental.push.hook`
+- `ctx.event.subscribe({types}, cb)`
