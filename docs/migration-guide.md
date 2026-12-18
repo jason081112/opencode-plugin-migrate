@@ -1,6 +1,6 @@
 # opencode v1 → v2 插件迁移指南
 
-> 验证环境：opencode **v2.4.4**，@opencode/plugin **2.6.1**。本文档已完成隔离环境运行时核验；证据见 [docs/evidence.md](docs/evidence.md)。仍未实测的少数条目单独标注「未实测」。
+> 验证环境：opencode **v2.4.4**，@opencode/plugin **2.6.1**。本文档已完成隔离环境运行时核验；证据见 [evidence.md](evidence.md)。仍未实测的少数条目单独标注「未实测」。
 
 ## 为什么变
 
@@ -97,7 +97,7 @@ ctx.command.transform(cmds =>
 
 ## hooks 迁移速查
 
-详见 [docs/hooks-matrix.md](docs/hooks-matrix.md)（含实测 payload）。核心对照：
+详见 [hooks-matrix.md](hooks-matrix.md)（含实测 payload）。核心对照：
 
 | v1 | v2 |
 | --- | --- |
